@@ -4,14 +4,12 @@ import CoreGraphics
 import Combine
 import UIKit
 
-// MARK: - ProcessingLayerDelegate
 protocol ProcessingLayerDelegate: AnyObject {
     func processingLayer(_ layer: ProcessingLayer, didDetect landmarks: FaceLandmarks)
     func processingLayer(_ layer: ProcessingLayer, didExtract eyeRegion: EyeRegion)
     func processingLayer(_ layer: ProcessingLayer, didFailWith error: CameraError)
 }
 
-// MARK: - ProcessingLayer (Spec 3.2, CAM-003, CAM-004)
 /// Vision face detection + 76-point landmark extraction
 /// 
 /// Pipeline timing (Spec 3.4):
@@ -53,13 +51,11 @@ final class ProcessingLayer {
 
     weak var delegate: ProcessingLayerDelegate?
 
-    // MARK: Init
     init() {
         faceDetectionRequest = VNDetectFaceLandmarksRequest()
         // Revision 3 = iOS 15+, 76 landmarks (eyebrows, eyes, nose, lips, face contour)
         faceDetectionRequest.revision = VNDetectFaceLandmarksRequestRevision3
         faceDetectionRequest.constellation = .constellation76Points
-        // Confidence threshold: 0.7 (CAM-003, Spec 3.2)
         faceDetectionSequence = VNSequenceRequestHandler()
 
         processingQueue = DispatchQueue(
@@ -68,7 +64,7 @@ final class ProcessingLayer {
         )
     }
 
-    // MARK: Process Frame
+    //  Process Frame
     /// Backpressure: AVFoundation can't see this queue (the capture delegate
     /// just enqueues), so without a cap the queue grows unboundedly — each
     /// pending block retains an 8MB 1080p buffer — until the app freezes.
@@ -151,8 +147,6 @@ final class ProcessingLayer {
         }
     }
 
-    // MARK: Private Helpers
-
     private func sampleBufferToCIImage(_ sampleBuffer: CMSampleBuffer) -> CIImage? {
         guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return nil }
         // Zero-copy: CIImage wraps CVPixelBuffer without copying pixels
@@ -190,7 +184,7 @@ final class ProcessingLayer {
             return nil
         }
 
-        // Calculate eye aspect ratio for blink detection (CAM-008)
+        // Calculate eye aspect ratio for blink detection
         let leftEAR = calculateEAR(eyePoints: leftEye)
         let rightEAR = calculateEAR(eyePoints: rightEye)
         let avgEAR = (leftEAR + rightEAR) / 2.0
@@ -226,8 +220,7 @@ final class ProcessingLayer {
         )
     }
 
-    // MARK: Eye Cropping Helpers
-
+    // Eye Cropping Helpers
     private func normalizedToPixelPoint(_ point: CGPoint, in extent: CGRect) -> CGPoint {
         return CGPoint(
             x: point.x * extent.width,
@@ -267,7 +260,7 @@ final class ProcessingLayer {
         return context.createCGImage(grayscale, from: grayscale.extent)
     }
 
-    // MARK: Eye Aspect Ratio (CAM-008)
+    //  Eye Aspect Ratio (CAM-008)
     /// EAR = (||p2-p6|| + ||p3-p5||) / (2 * ||p1-p4||)
     /// For 6-point eye landmarks from Vision
     private func calculateEAR(eyePoints: [CGPoint]) -> Float {
@@ -304,7 +297,6 @@ final class ProcessingLayer {
     }
 
     private func handleFaceLost(currentTime: CFAbsoluteTime) {
-        // Don't report "face lost" before we've ever seen a face during this session.
         guard hasDetectedFace else { return }
 
         let elapsed = currentTime - lastFaceDetectionTime
