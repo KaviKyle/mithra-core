@@ -10,3 +10,5 @@ xcuserdata/
 .env.*
 docs/
 Info.plist
+documents/
+ChangeLog.md
